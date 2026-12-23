@@ -1,20 +1,21 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # This branch's private build, without a Mac. What the branch changes (the app, ikernel) is
-# built here with fwprep; what it does not (the programs that run inside iOS, the Metal bundles,
-# the GPU's host and drivers) is taken from the project's own 0.12.0 release, the tag it is on.
+# built here with fwprep and the GPU's library and host; what it does not (the programs that run
+# inside iOS, the Metal bundles, the GPU's drivers) is taken from the project's own 0.12.0 release, the tag it is on.
 name: N6 Pad
 on:
   push:
-    branches: [find-n6-ipad]
+    branches: [n6-duo]
 permissions:
   contents: read
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 120
     env:
       BASE: v0.12.0
+      RVG_COMMITTED_METALLIBS: 1
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
@@ -29,11 +30,11 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
             'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;29.0.14206865' > /dev/null
           sudo apt-get install -y -q ninja-build zlib1g-dev > /dev/null
-      - name: Only the app and ikernel differ from the release
+      - name: What is taken from the release is unchanged since
         run: |
           git fetch -q https://github.com/tiann/iDroid.git "refs/tags/$BASE:refs/tags/$BASE"
           git merge-base --is-ancestor "$BASE" HEAD
-          git diff --quiet "$BASE" HEAD -- guest gpu tools
+          git diff --quiet "$BASE" HEAD -- guest gpu/bundle gpu/patches/reims-vgpu gpu/patches/mesa gpu/patches/panvk gpu/host gpu/sources.lock
       - name: Unchanged parts of the release
         run: |
           mkdir -p rel && gh release download "$BASE" -R tiann/iDroid -D rel
@@ -43,7 +44,7 @@ jobs:
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$APK"
           unzip -q "$APK" 'lib/*' 'assets/*' -d x
           A=x/assets L=x/lib/arm64-v8a B=build
-          mkdir -p $B/gpu/{bundle,bundle-watch,bundle-mac,driver,host/bin,host/lib} $B/camera \
+          mkdir -p $B/gpu/{bundle,bundle-watch,bundle-mac,driver} $B/camera \
             $B/guest-{airplay,audio,audio-mac,gamepad,installer/share,dns,location}
           mv $A/gpu/reims-graphics.bundle $B/gpu/bundle/
           mv $A/gpu-watch/reims-graphics.bundle $B/gpu/bundle-watch/
@@ -58,17 +59,26 @@ jobs:
           mv $A/daemons/idroid-location $B/guest-location/
           mv $A/daemons/* $A/daemons-mac/* $B/guest-installer/
           mv $A/share/Payload $B/guest-installer/share/
-          mv $L/libgpuhost.so $B/gpu/host/bin/gpu-host
-          mv $L/libreims_vgpu_compile.so $B/gpu/host/bin/reims-vgpu-compile
-          mv $L/libreims_vgpu.so $B/gpu/host/lib/
-          rm $L/lib{ikernel,idroidpanel,idroidrelay,fwprep}.so
+          rm $L/lib{gpuhost,reims_vgpu,reims_vgpu_compile,ikernel,idroidpanel,idroidrelay,fwprep}.so
           mv $L/*.so $B/gpu/driver/
-          cp $A/NOTICES.txt $B/gpu/host/LICENSES.txt
-          echo "(Vulkan adapter and Mesa: in the notices above.)" > $B/gpu/driver/LICENSES.txt
+          cp $A/NOTICES.txt $B/gpu/driver/LICENSES.txt
           unzip -Z1 "$APK" | grep -E '^(lib|assets)/.*[^/]$' | sort > release.txt
+      - uses: actions/cache@v6
+        id: dist
+        with:
+          path: build/gpu/dist
+          key: n6-gpu-${{ hashFiles('gpu/sources.lock', 'gpu/patches/reims-vgpu/**', 'gpu/patches/metal2vulkan/**', 'gpu/env.sh', 'scripts/build-gpu.sh') }}
+      - name: GPU library
+        if: steps.dist.outputs.cache-hit != 'true'
+        run: |
+          export ANDROID_NDK="$ANDROID_HOME/ndk/29.0.14206865"
+          scripts/gpu-sources.sh reims-vgpu metal2vulkan
+          (cd work/src/reims-vgpu && rustup toolchain install && rustup target add aarch64-linux-android)
+          scripts/build-gpu.sh lib
       - name: Build
         run: |
           export ANDROID_NDK="$ANDROID_HOME/ndk/29.0.14206865"
+          scripts/build-gpu.sh host
           scripts/build.sh
           scripts/build-apk.sh | tee apk.log
           if grep '^build-apk.sh: no' apk.log; then exit 1; fi
