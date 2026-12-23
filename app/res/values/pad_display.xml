@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="pad_display">iPad screen shape</string>
+    <string name="pad_display_stock">iPad mini · 1488×2266</string>
+    <string name="pad_display_large">Fill screen, larger interface · %1$s</string>
+    <string name="pad_display_balanced">Fill screen, balanced · %1$s</string>
+    <string name="pad_display_native">Fill screen, sharpest and slowest · %1$s</string>
+    <string name="pad_display_folded">unfold to use</string>
+    <string name="pad_display_detail">For a foldable\'s inner display. Applies at the next iPad boot, and only when it starts unfolded. Some apps may not lay out well in this shape.</string>
+</resources>

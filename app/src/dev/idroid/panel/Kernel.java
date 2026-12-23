@@ -204,7 +204,7 @@ final class Kernel {
         boolean sileoSetting = !safe && device == Device.PHONE
                 && panelPrefs.getBoolean(SileoBootstrap.ENABLED + device.model, false);
         PhoneDisplay display = null, lighter = null;
-        String macPanelSpec = null;
+        String macPanelSpec = null, padMode = null;
         if (device == Device.PHONE) {
             android.content.SharedPreferences prefs = c.getSharedPreferences(PhoneDisplay.PREFS, Context.MODE_PRIVATE);
             int quality = prefs.getInt(PhoneDisplay.SCALE, 3);
@@ -224,6 +224,10 @@ final class Kernel {
             // override in ikernel.args, before guestPrep runs.
             macPanelSpec = effectiveMacPanelSpec(c, extra);
             saveMacPanelSpec(c, macPanelSpec);
+        } else if (device == Device.PAD) {
+            // Read once: ikernel and the GPU's host must be told of the same panel, also
+            // where the display is folded in between.
+            padMode = Device.padMode(c);
         }
         String islandOverride = device == Device.PHONE ? BootStats.dynamicIslandOverride(extra) : null;
         String islandMode = device == Device.PHONE
@@ -246,7 +250,7 @@ final class Kernel {
             prepThread.start();
             Runnable awaitPrep = () -> BootWait.joinUninterruptibly(prepThread);
             try {
-                gpu = Gpu.start(c, home, display, lighter, camera, awaitPrep);
+                gpu = Gpu.start(c, home, display, lighter, camera, awaitPrep, padMode);
             } finally {
                 awaitPrep.run();
             }
@@ -264,6 +268,9 @@ final class Kernel {
             cmd.add(macPanelSpec);
             cmd.add("--touch-rotate");
             cmd.add("0");
+        } else if (padMode != null) {
+            cmd.add("--panel");
+            cmd.add(padMode);  // at the identity's pixels an inch
         }
         boolean cpuDisplay = gpu.isEmpty() || gpu.contains("--gpu-only");
         if (cpuDisplay && !safe && program.isEmpty() && !Gpu.cpuAllowed(c, home)

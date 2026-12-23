@@ -222,6 +222,18 @@ enum Device {
                 Math.min(w, h), longSide, navigation);
     }
 
+    /** The iPad's panel for the next boot, "WxH", or null for its firmware's own. Unlike the
+     * Mac's, it follows the display that is on now: a foldable's inner one only when unfolded. */
+    static String padMode(Context c, int choice) {
+        int[] dm = macLocalDisplayMetrics(c);
+        return PadDisplay.mode(choice, Math.min(dm[0], dm[1]), Math.max(dm[0], dm[1]));
+    }
+
+    static String padMode(Context c) {
+        return padMode(c, c.getSharedPreferences("panel", Context.MODE_PRIVATE)
+                .getInt(PadDisplay.PREF, PadDisplay.STOCK));
+    }
+
     /** The persistent navigation bar in physical pixels, independent of transient visibility. */
     @android.annotation.TargetApi(30)
     private static int navigationHeight(Context c, android.view.Display display, int longSide) {

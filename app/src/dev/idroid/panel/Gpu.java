@@ -195,7 +195,7 @@ final class Gpu {
      * host for the wallpapers alone is told of.
      */
     static List<String> start(Context c, File home, PhoneDisplay display, PhoneDisplay lighter, boolean enableCamera) {
-        return start(c, home, display, lighter, enableCamera, null);
+        return start(c, home, display, lighter, enableCamera, null, null);
     }
 
     /**
@@ -203,9 +203,10 @@ final class Gpu {
      * (if non-null) before selecting the panel mode when it comes from the guest identity file
      * (iPad), and otherwise after gpu-host is listening and before inspecting root state
      * (wallpaper cache and camera provider) so guest preparation can overlap Vulkan startup.
+     * {@code padMode}: the iPad's panel ("WxH") where this boot has another than its firmware's.
      */
     static List<String> start(Context c, File home, PhoneDisplay display, PhoneDisplay lighter,
-            boolean enableCamera, Runnable beforeOptions) {
+            boolean enableCamera, Runnable beforeOptions, String padMode) {
         if (!supportsHost()) return Collections.emptyList();
         String libs = c.getApplicationInfo().nativeLibraryDir;
         File host = new File(libs, HOST);
@@ -251,6 +252,8 @@ final class Gpu {
                     Collections.addAll(cmd, "--mode", geom[0] + "x" + geom[1]);
                 } else if (drawn != null) {
                     Collections.addAll(cmd, "--mode", drawn.mode());
+                } else if (device == Device.PAD && padMode != null) {
+                    Collections.addAll(cmd, "--mode", padMode);
                 } else if (device != Device.WATCH) {
                     int[] panel = panel(home);
                     if (panel != null)

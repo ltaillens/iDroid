@@ -1576,6 +1576,24 @@ public final class SettingsActivity extends Activity {
             });
             ui.footer(islandGroup, getString(R.string.settings_dynamic_island_detail));
         }
+        if (current == Device.PAD) {
+            android.content.SharedPreferences prefs = getSharedPreferences("panel", MODE_PRIVATE);
+            int choice = prefs.getInt(PadDisplay.PREF, PadDisplay.STOCK);
+            LinearLayout screen = group(getString(R.string.phone_display));
+            row(screen, getString(R.string.pad_display), padDisplayLabel(choice), v -> {
+                String[] labels = new String[PadDisplay.CHOICES.length];
+                int now = 0;
+                for (int i = 0; i < labels.length; i++) {
+                    labels[i] = padDisplayLabel(PadDisplay.CHOICES[i]);
+                    if (PadDisplay.CHOICES[i] == choice) now = i;
+                }
+                ui.choose(getString(R.string.pad_display), labels, now, which -> {
+                    prefs.edit().putInt(PadDisplay.PREF, PadDisplay.CHOICES[which]).apply();
+                    render();
+                });
+            });
+            ui.footer(screen, getString(R.string.pad_display_detail));
+        }
         g = group(getString(R.string.panel_brightness));
         android.widget.SeekBar brightness = new android.widget.SeekBar(this);
         android.widget.Switch follow = WindowBrightness.controls(this, null, brightness);
@@ -2048,6 +2066,14 @@ public final class SettingsActivity extends Activity {
                     item.setTextColor((Integer) animator.getAnimatedValue()));
             color.start();
         }
+    }
+
+    private String padDisplayLabel(int choice) {
+        if (choice == PadDisplay.STOCK) return getString(R.string.pad_display_stock);
+        String mode = Device.padMode(this, choice);
+        String dims = mode == null ? getString(R.string.pad_display_folded) : mode.replace('x', '\u00d7');
+        return getString(choice == 744 ? R.string.pad_display_large
+                : choice == 820 ? R.string.pad_display_balanced : R.string.pad_display_native, dims);
     }
 
     private void chooseMacResolution(Device.MacResolutionCap current, int[] dm) {
