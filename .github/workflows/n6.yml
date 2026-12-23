@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# This branch's private build, without a Mac. What the branch changes (the app, ikernel) is
+# built here with fwprep; what it does not (the programs that run inside iOS, the Metal bundles,
+# the GPU's host and drivers) is taken from the project's own 0.12.0 release, the tag it is on.
+name: N6 Pad
+on:
+  push:
+    branches: [find-n6-ipad]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      BASE: v0.12.0
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: tools/fwprep/go.mod
+          cache: false
+      - name: Android SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;29.0.14206865' > /dev/null
+          sudo apt-get install -y -q ninja-build zlib1g-dev > /dev/null
+      - name: Only the app and ikernel differ from the release
+        run: |
+          git fetch -q https://github.com/tiann/iDroid.git "refs/tags/$BASE:refs/tags/$BASE"
+          git merge-base --is-ancestor "$BASE" HEAD
+          git diff --quiet "$BASE" HEAD -- guest gpu tools
+      - name: Unchanged parts of the release
+        run: |
+          mkdir -p rel && gh release download "$BASE" -R tiann/iDroid -D rel
+          ls -l rel
+          for s in rel/*.sha256; do [ -f "$s" ] && (cd rel && sha256sum -c "$(basename "$s")"); done
+          APK=$(ls rel/*.apk | head -1)
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$APK"
+          unzip -q "$APK" 'lib/*' 'assets/*' -d x
+          A=x/assets L=x/lib/arm64-v8a B=build
+          mkdir -p $B/gpu/{bundle,bundle-watch,bundle-mac,driver,host/bin,host/lib} $B/camera \
+            $B/guest-{airplay,audio,audio-mac,gamepad,installer/share,dns,location}
+          mv $A/gpu/reims-graphics.bundle $B/gpu/bundle/
+          mv $A/gpu-watch/reims-graphics.bundle $B/gpu/bundle-watch/
+          mv $A/gpu-mac/reims-graphics.bundle $B/gpu/bundle-mac/
+          mv $A/camera/ISP.mediacapture $B/camera/
+          mv $A/airplay/H264H7.videoencoder $B/guest-airplay/
+          mv $A/audio/iDroidAudio.driver $B/guest-audio/
+          mv $A/audio-mac/iDroidAudio.driver $B/guest-audio-mac/
+          mv $A/gamepad/GamepadOutput.plugin $B/guest-gamepad/
+          mv $A/daemons/idroid-dns $B/guest-dns/
+          mv $A/daemons-mac/idroid-dns $B/guest-dns/idroid-dns-mac
+          mv $A/daemons/idroid-location $B/guest-location/
+          mv $A/daemons/* $A/daemons-mac/* $B/guest-installer/
+          mv $A/share/Payload $B/guest-installer/share/
+          mv $L/libgpuhost.so $B/gpu/host/bin/gpu-host
+          mv $L/libreims_vgpu_compile.so $B/gpu/host/bin/reims-vgpu-compile
+          mv $L/libreims_vgpu.so $B/gpu/host/lib/
+          rm $L/lib{ikernel,idroidpanel,idroidrelay,fwprep}.so
+          mv $L/*.so $B/gpu/driver/
+          cp $A/NOTICES.txt $B/gpu/host/LICENSES.txt
+          echo "(Vulkan adapter and Mesa: in the notices above.)" > $B/gpu/driver/LICENSES.txt
+          unzip -Z1 "$APK" | grep -E '^(lib|assets)/.*[^/]$' | sort > release.txt
+      - name: Build
+        run: |
+          export ANDROID_NDK="$ANDROID_HOME/ndk/29.0.14206865"
+          scripts/build.sh
+          scripts/build-apk.sh | tee apk.log
+          if grep '^build-apk.sh: no' apk.log; then exit 1; fi
+          unzip -Z1 build/apk/idroid.apk | grep -E '^(lib|assets)/.*[^/]$' | sort > ours.txt
+          diff release.txt ours.txt
+          mkdir out && cp build/apk/idroid.apk "out/N6-Pad.apk" && (cd out && sha256sum N6-Pad.apk)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: N6-Pad
+          path: out/
+          if-no-files-found: error
