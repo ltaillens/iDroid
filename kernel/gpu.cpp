@@ -1206,6 +1206,10 @@ void frame_thread(bool compositor) {
   ::close(fd);
 }
 
+bool display_panel(uint32_t width, uint32_t height) {
+  return display_call(gpulink::kDisplayPanel, {width, height}) == 0;
+}
+
 bool present_surface(uint32_t surface, bool* copied, uint64_t since_ns, uint64_t period_ns, uint32_t swap,
                      uint64_t not_before_ns) {
   uint64_t out = 0;

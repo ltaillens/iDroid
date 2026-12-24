@@ -1111,6 +1111,13 @@ static void serve(int fd) {
       AHardwareBuffer* buffer = NULL;
       if (AHardwareBuffer_recvHandleFromUnixSocket(fd, &buffer) != 0 || !buffer) break;
       pthread_mutex_lock(&g_lock);
+      // Buffers of another size are a window's the host made anew (a Duo's other panel's): it
+      // sends no frame in them again, and their slots are wanted.
+      for (int i = 0; i < kBuffers; ++i)
+        if (g_buffers[i].buffer && (g_buffers[i].width != p.c || g_buffers[i].height != p.d)) {
+          AHardwareBuffer_release(g_buffers[i].buffer);
+          g_buffers[i].buffer = NULL;
+        }
       int slot = -1;
       for (int i = 0; i < kBuffers; ++i)
         if (g_buffers[i].buffer && g_buffers[i].id == id) slot = i;

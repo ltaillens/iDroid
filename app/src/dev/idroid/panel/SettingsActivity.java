@@ -1576,6 +1576,22 @@ public final class SettingsActivity extends Activity {
             });
             ui.footer(islandGroup, getString(R.string.settings_dynamic_island_detail));
         }
+        if (current == Device.DUO) {
+            LinearLayout screen = group(getString(R.string.phone_display));
+            duoChoice(screen, R.string.duo_shape, DuoDisplay.FILL, false,
+                    new int[] {R.string.duo_shape_stock, R.string.duo_shape_fill});
+            android.content.SharedPreferences prefs = getSharedPreferences("panel", MODE_PRIVATE);
+            String[] scales = {getString(R.string.duo_scale_2), getString(R.string.duo_scale_3)};
+            int scaleNow = DuoDisplay.scale(this) - 2;
+            row(screen, getString(R.string.duo_scale), scales[scaleNow],
+                    v -> ui.choose(getString(R.string.duo_scale), scales, scaleNow, which -> {
+                        prefs.edit().putInt(DuoDisplay.SCALE, which + 2).apply();
+                        render();
+                    }));
+            duoChoice(screen, R.string.duo_direct, DuoDisplay.DIRECT, true,
+                    new int[] {R.string.duo_direct_off, R.string.duo_direct_on});
+            ui.footer(screen, getString(R.string.duo_display_detail));
+        }
         if (current == Device.PAD) {
             android.content.SharedPreferences prefs = getSharedPreferences("panel", MODE_PRIVATE);
             int choice = prefs.getInt(PadDisplay.PREF, PadDisplay.STOCK);
@@ -2070,6 +2086,17 @@ public final class SettingsActivity extends Activity {
                     item.setTextColor((Integer) animator.getAnimatedValue()));
             color.start();
         }
+    }
+
+    /** A row for a yes-or-no preference of the Duo's, `labels` no's first. */
+    private void duoChoice(LinearLayout group, int title, String key, boolean byDefault, int[] labels) {
+        android.content.SharedPreferences prefs = getSharedPreferences("panel", MODE_PRIVATE);
+        String[] names = {getString(labels[0]), getString(labels[1])};
+        int now = prefs.getBoolean(key, byDefault) ? 1 : 0;
+        row(group, getString(title), names[now], v -> ui.choose(getString(title), names, now, which -> {
+            prefs.edit().putBoolean(key, which == 1).apply();
+            render();
+        }));
     }
 
     private String padDisplayLabel(int choice) {

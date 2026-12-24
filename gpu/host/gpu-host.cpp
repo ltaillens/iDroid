@@ -732,6 +732,13 @@ class Host {
           }
           break;
         }
+        case gpulink::kDisplayPanel: {
+          const uint64_t w = rq.scalars_in > 0 ? rq.in[0] : 0, h = rq.scalars_in > 1 ? rq.in[1] : 0;
+          if (!w || !h || w > 8192 || h > 8192) rp.result = kIOReturnBadArgument;
+          else if (!display_out_ || !display_out_->resize(static_cast<uint32_t>(w), static_cast<uint32_t>(h)))
+            rp.result = kIOReturnUnsupported;
+          break;
+        }
         case gpulink::kShown: {
           if (!display_out_) {
             rp.result = kIOReturnUnsupported;

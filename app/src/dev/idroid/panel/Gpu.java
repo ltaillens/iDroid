@@ -235,6 +235,7 @@ final class Gpu {
                 prepDone = true;
             }
             boolean timedOut = false;
+            int[][] duoPanels = device == Device.DUO ? DuoDisplay.boot(c) : null;
             for (Attempt a : order) {
                 // The frames go to this app's window through the relay the package carries for a
                 // host of another user (the development boot's), unless the host connects directly.
@@ -255,16 +256,16 @@ final class Gpu {
                 } else if (device == Device.PAD && padMode != null) {
                     Collections.addAll(cmd, "--mode", padMode);
                 } else if (device == Device.DUO) {
-                    Collections.addAll(cmd, "--mode", DuoDisplay.OUTER[0] + "x" + DuoDisplay.OUTER[1]);
+                    Collections.addAll(cmd, "--mode", duoPanels[0][0] + "x" + duoPanels[0][1]);
                 } else if (device != Device.WATCH) {
                     int[] panel = panel(home);
                     if (panel != null)
                         Collections.addAll(cmd, "--mode", panel[0] + "x" + panel[1]);
                 }
-                // The Duo's two panels differ in size, and the host's display has one window, of
-                // the first one's (--mode): its pictures come over the panel link instead, which
-                // shows the panel of the screen in use (kernel/iokit.cpp's present).
-                if (a.probe != Probe.SERVICES && device != Device.DUO)
+                // The Duo's two panels differ in size: the host's window starts at the first one's
+                // (--mode), and ikernel has it follow (gpu_link.h's kDisplayPanel). Without the
+                // setting its pictures come over the panel link, copied by the CPU.
+                if (a.probe != Probe.SERVICES && (device != Device.DUO || DuoDisplay.direct(c)))
                     Collections.addAll(cmd, "--display", libs + "/libidroidrelay.so");
                 String socket = newSocket(false);
                 cmd.add(socket);

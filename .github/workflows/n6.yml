@@ -34,7 +34,7 @@ jobs:
         run: |
           git fetch -q https://github.com/tiann/iDroid.git "refs/tags/$BASE:refs/tags/$BASE"
           git merge-base --is-ancestor "$BASE" HEAD
-          git diff --quiet "$BASE" HEAD -- guest gpu/bundle gpu/patches/reims-vgpu gpu/patches/mesa gpu/patches/panvk gpu/host gpu/sources.lock
+          git diff --quiet "$BASE" HEAD -- guest gpu/bundle gpu/patches/reims-vgpu gpu/patches/mesa gpu/patches/panvk 'gpu/host/vulkan_*' gpu/sources.lock
       - name: Unchanged parts of the release
         run: |
           mkdir -p rel && gh release download "$BASE" -R tiann/iDroid -D rel

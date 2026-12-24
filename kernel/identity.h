@@ -33,6 +33,8 @@ struct Identity {
 // Optional phone display for this boot. The dimensions are backing pixels.
 bool configure_display(const char* spec);
 unsigned display_scale();
+// Sets it (2 or 3) for an iPhone whose panels --panel and --panel2 give (--panel-scale).
+bool set_display_scale(unsigned scale);
 
 // Read once a process, from the root set at start.
 const Identity& get();

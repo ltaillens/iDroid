@@ -92,6 +92,7 @@ struct Displays {
   std::atomic<bool> fresh[kDisplays];  // switched on, and nothing drawn on it since
   std::atomic<int> shown;
   std::atomic<int> hinged;  // the display the hinge says (-1: none told)
+  std::atomic<int> hosted;  // the display whose size the GPU host's window has (its --mode: 0)
   // Held while the display to show is chosen and its power told to the panel link (shows,
   // display_power), so a choice is never told after a later one: a swap worker and a
   // framebuffer client may each make one at once, in other processes.
@@ -106,6 +107,7 @@ void init_panel_power() {
   for (auto& on : g_displays->on) on.store(true);
   g_displays->shown.store(0);
   g_displays->hinged.store(-1);
+  g_displays->hosted.store(0);
 }
 
 namespace {
@@ -2886,6 +2888,12 @@ bool present_on(int display, uint32_t swap_id, uint32_t surface_id, Swap* swap =
                 uint64_t not_before_ns = 0) {
   if (surface_id) g_display_surface[display].store(surface_id);
   if (!shows(display)) return false;
+  // A GPU picture's (a CPU one goes over the panel link, from other threads too).
+  if (swap && surface_id && g_displays->hosted.exchange(display) != display) {
+    const bool took = gpu::display_panel(panel_width(display), panel_height(display));
+    logf("framebuffer: the GPU host's window %s display %d (%ux%u)", took ? "follows to" : "does not take",
+         display, panel_width(display), panel_height(display));
+  }
   return present(swap_id, surface_id, swap, combine, not_before_ns);
 }
 

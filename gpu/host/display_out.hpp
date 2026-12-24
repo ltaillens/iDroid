@@ -63,6 +63,22 @@ class DisplayOut {
     return true;
   }
 
+  // The pictures are of a panel of another size from now on (a phone of two panels moved to its
+  // other one): the window is made anew at it. The app has its buffers' sizes with them.
+  bool resize(uint32_t width, uint32_t height) {
+    std::lock_guard<std::mutex> one(replace_lock_);
+    if (width == width_ && height == height_) return true;
+    const uint32_t was_width = width_, was_height = height_;
+    width_ = width, height_ = height;
+    if (!replace_reader()) {
+      width_ = was_width, height_ = was_height;
+      say_("the display: no window of %ux%u", width, height);
+      return false;
+    }
+    say_("the display: a window of %ux%u", width, height);
+    return true;
+  }
+
   ANativeWindow* window() const { return window_; }
   uint32_t width() const { return width_; }
   uint32_t height() const { return height_; }
@@ -192,7 +208,11 @@ class DisplayOut {
       if (replaced) {
         discard = reader_;
         reader_ = next;
-        held_.clear();  // AImageReader_delete also deletes each acquired image.
+        // AImageReader_delete also deletes each acquired image. The new reader's own, which an
+        // app still linked may have already (resize), stay.
+        for (auto it = held_.begin(); it != held_.end();)
+          it = it->second.source == discard ? held_.erase(it) : std::next(it);
+        image_released_.notify_all();  // the old reader's thread waits for no room any more
         retired_ = false;
         sync_gate_locked();
       }
@@ -410,7 +430,7 @@ class DisplayOut {
       return;
     }
     if (fence >= 0) close(fence);
-    held_[seq] = image;
+    held_[seq] = {image, source};
     // The swap is told of once the app says its frame is on the glass, in the frames' order:
     // with the screen's time where the image is its present's for certain, and with none where
     // it is not. Where the app does not say, at once and with no time.
@@ -537,7 +557,7 @@ class DisplayOut {
         if (released) {
           auto it = held_.find(p.a);
           if (it != held_.end()) {
-            AImage_deleteAsync(it->second, fence);
+            AImage_deleteAsync(it->second.image, fence);
             fence = -1;
             held_.erase(it);
             image_released_.notify_one();
@@ -612,7 +632,18 @@ class DisplayOut {
       release_buffers(drop);
       close(socket_fd);
       if (pid > 0 && !wait_relay(pid)) return;
-      if (retired && !replace_reader()) {
+      bool replaced = true;
+      if (retired) {
+        std::lock_guard<std::mutex> one(replace_lock_);
+        // A resize may have replaced it already.
+        bool still;
+        {
+          std::lock_guard<std::mutex> hold(lock_);
+          still = retired_;
+        }
+        replaced = !still || replace_reader();
+      }
+      if (!replaced) {
         say_("the display: cannot replace the retired queue; frames go the panel link's way");
         return;
       }
@@ -628,6 +659,7 @@ class DisplayOut {
   DisplayGate gate_;
   std::atomic<int64_t> display_period_ns_{0};  // live physical panel period from kDisplayRefresh (0: unset)
 
+  std::mutex replace_lock_;  // a replacement of the reader and its size; before lock_
   std::mutex lock_;  // all below
   AImageReader* reader_ = nullptr;
   AImageReader* next_reader_ = nullptr;
@@ -647,7 +679,11 @@ class DisplayOut {
   std::set<uint64_t> sent_;          // the buffers this link's app knows
   std::map<std::pair<AImageReader*, AHardwareBuffer*>, uint64_t> fallback_ids_;
   uint64_t next_fallback_id_ = 1;
-  std::map<uint32_t, AImage*> held_;  // the frames the app has, by sequence
+  struct Held {
+    AImage* image;
+    AImageReader* source;
+  };
+  std::map<uint32_t, Held> held_;  // the frames the app has, by sequence
   uint32_t seq_ = 0;
   // The presents whose frames have yet to come, the frames the app has yet to tell of, and the
   // swaps shown that no one has been told of.

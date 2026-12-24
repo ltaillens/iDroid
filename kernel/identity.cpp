@@ -71,6 +71,12 @@ const Identity& get() {
 
 unsigned display_scale() { return g_scale; }
 
+bool set_display_scale(unsigned scale) {
+  if (!phone() || (scale != 2 && scale != 3)) return false;
+  g_scale = scale;
+  return true;
+}
+
 bool configure_display(const char* spec) {
   if (!phone()) return false;
   // PhoneDisplay rounds to even points from the stock aspect through 21:9. Its WIDTHS are

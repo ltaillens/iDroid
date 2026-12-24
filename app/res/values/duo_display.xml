@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="duo_shape">Screen shape</string>
+    <string name="duo_shape_stock">iPhone Duo (black bars)</string>
+    <string name="duo_shape_fill">Fill the Find N6\'s screens (experimental)</string>
+    <string name="duo_scale">Rendering quality</string>
+    <string name="duo_scale_2">2× · faster</string>
+    <string name="duo_scale_3">3× · sharper</string>
+    <string name="duo_direct">Display route</string>
+    <string name="duo_direct_on">Fast (GPU)</string>
+    <string name="duo_direct_off">Compatible (slower)</string>
+    <string name="duo_display_detail">Applies at the next iPhone Duo boot. If iOS does not start or the picture is wrong, go back to the iPhone Duo shape first, then to the compatible route.</string>
+</resources>

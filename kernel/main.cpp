@@ -62,7 +62,7 @@ namespace {
 void usage() {
   fprintf(stderr,
           "usage: ikernel --root DIR [--direct-lookup] [--log trap,missing,load,vm,path] [-e KEY=VALUE]... "
-          "[--phone-display WxH@SCALE] [--dynamic-island activities|always] [--panel-port N] [--panel-socket PATH] [--audio-socket PATH] [--panel WxH[@PPI]] [--panel2 WxH] [--touch-rotate DEG] [--refresh HZ] [--glass-lead US] [--home-cores] [--adaptive-phase] [--no-frame-pace] [--serial SERIAL] [--sileo] [--tweaks] [--gpu SOCKET | --gpu-record FILE] [--gpu-not PROGRAM]... [--gpu-only PROGRAM]... "
+          "[--phone-display WxH@SCALE] [--dynamic-island activities|always] [--panel-port N] [--panel-socket PATH] [--audio-socket PATH] [--panel WxH[@PPI]] [--panel2 WxH] [--panel-scale 2|3] [--touch-rotate DEG] [--refresh HZ] [--glass-lead US] [--home-cores] [--adaptive-phase] [--no-frame-pace] [--serial SERIAL] [--sileo] [--tweaks] [--gpu SOCKET | --gpu-record FILE] [--gpu-not PROGRAM]... [--gpu-only PROGRAM]... "
           "[--bluetooth-socket PATH] [--carplay-bluetooth] [--carplay] [--casefold-volume PATH] "
           "[--scratch DIR] [--pacga-trap] [--battery-socket PATH] [--torch-socket PATH] [--wifi-socket PATH] "
           "[--gamepad SLOT VID PID FLAGS UUID NAME]... [--keyboard SLOT VID PID FLAGS UUID NAME]... [--mouse SLOT VID PID FLAGS UUID NAME]... "
@@ -110,6 +110,7 @@ int main(int argc, char** argv) {
   }
   const char* root = nullptr;
   const char* display = nullptr;
+  const char* panel_scale = nullptr;
   const char* gpu_record = nullptr;
   const char* gpu_host = nullptr;
   const char* scratch = nullptr;
@@ -186,6 +187,7 @@ int main(int argc, char** argv) {
     else if (!strcmp(argv[i], "--bluetooth-socket") && i + 1 < argc) bluetooth::socket_path = argv[++i];
     else if (!strcmp(argv[i], "--carplay")) g_carplay = true;
     else if (!strcmp(argv[i], "--carplay-bluetooth")) bluetooth::wireless_iap = true;
+    else if (!strcmp(argv[i], "--panel-scale") && i + 1 < argc) panel_scale = argv[++i];
     else if (!strcmp(argv[i], "--panel2") && i + 1 < argc) {
       unsigned pw = 0, ph = 0;
       if (sscanf(argv[++i], "%ux%u", &pw, &ph) == 2 && pw >= 320 && pw <= 4096 && ph >= 320 && ph <= 4096) {
@@ -294,6 +296,7 @@ int main(int argc, char** argv) {
     iokit::g_panel_height = phone.panel_height;
     iokit::g_panel_ppi = phone.panel_ppi;
   }
+  if (panel_scale && !identity::set_display_scale(static_cast<unsigned>(atoi(panel_scale)))) usage();
   // Determine System-volume seal policy once from the host-selected guest root and preserve
   // it across all guest fork/exec calls (never derived from guest Mach-O metadata).
   darwin::g_macos_ssv = identity::mac();
@@ -331,8 +334,10 @@ int main(int argc, char** argv) {
     const auto& phone = identity::get();
     const unsigned width = iokit::g_panel_width ? iokit::g_panel_width : phone.panel_width;
     const unsigned height = iokit::g_panel_height ? iokit::g_panel_height : phone.panel_height;
-    char mode[48];
-    snprintf(mode, sizeof mode, "%ux%u@%u%s\n", width, height, identity::display_scale(),
+    char mode[48], second[24] = "";
+    if (iokit::g_panel2_width && iokit::g_panel2_height)
+      snprintf(second, sizeof second, "+%ux%u", iokit::g_panel2_width, iokit::g_panel2_height);
+    snprintf(mode, sizeof mode, "%ux%u%s@%u%s\n", width, height, second, identity::display_scale(),
              iokit::g_dynamic_island ? " island" : "");
     std::string d(root);
     while (d.size() > 1 && d.back() == '/') d.pop_back();

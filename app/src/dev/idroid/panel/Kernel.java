@@ -271,6 +271,14 @@ final class Kernel {
         } else if (padMode != null) {
             cmd.add("--panel");
             cmd.add(padMode);  // at the identity's pixels an inch
+        } else if (device == Device.DUO) {
+            int[][] panels = DuoDisplay.boot(c);
+            cmd.add("--panel");
+            cmd.add(panels[0][0] + "x" + panels[0][1]);
+            cmd.add("--panel2");
+            cmd.add(panels[1][0] + "x" + panels[1][1]);
+            cmd.add("--panel-scale");
+            cmd.add(String.valueOf(DuoDisplay.scale(c)));
         }
         boolean cpuDisplay = gpu.isEmpty() || gpu.contains("--gpu-only");
         if (cpuDisplay && !safe && program.isEmpty() && !Gpu.cpuAllowed(c, home)

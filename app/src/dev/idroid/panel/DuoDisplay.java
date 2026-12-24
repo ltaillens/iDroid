@@ -11,13 +11,43 @@ import android.view.Display;
  * 1398 x 2034, and the inner one it unfolds to, 2007 x 2853, both at 460 pixels an inch and @3x.
  * iOS has both from boot on (fwprep's identity) and moves to the one the hinge says
  * (MainActivity tells it the foldable's hinge and screen in use, DuoHinge), as the Duo does.
- * Each keeps the Duo's own size: SpringBoard knows the Duo's screens by their sizes in points
+ * Each keeps the Duo's own size in points unless the "fill" setting is on (DuoPanels): SpringBoard knows the Duo's screens by their sizes in points
  * (SpringBoardHome's screen type, from the main screen's), and lays out its Home Screen, Dock
  * and status bar for them; a panel of the Android screen's shape is another screen to it, laid
  * out for no device at all. The Android screens' shapes are within a percent of the panels'.
  */
 final class DuoDisplay {
-    static final int[] OUTER = {1398, 2034}, INNER = {2007, 2853};
+    static final String SCALE = "duo_scale", FILL = "duo_fill", DIRECT = "duo_direct";
+    /** The outer panel and the inner one, in pixels, as iOS last booted with them. */
+    private static volatile int[][] panels;
+
+    /** Takes the settings for a boot, and keeps the panels they give for the pictures' layout. */
+    static int[][] boot(Context c) {
+        android.content.SharedPreferences p = c.getSharedPreferences("panel", Context.MODE_PRIVATE);
+        int scale = scale(c);
+        boolean fill = p.getBoolean(FILL, false);
+        int[][] made = DuoPanels.of(fill, scale);
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putInt("boot-scale", scale).putBoolean("boot-fill", fill).commit();
+        return panels = made;
+    }
+
+    static int scale(Context c) {
+        return c.getSharedPreferences("panel", Context.MODE_PRIVATE).getInt(SCALE, 2) == 3 ? 3 : 2;
+    }
+
+    /** Whether the GPU's host gives its pictures to the panel's layer itself. */
+    static boolean direct(Context c) {
+        return c.getSharedPreferences("panel", Context.MODE_PRIVATE).getBoolean(DIRECT, true);
+    }
+
+    private static int[][] panels(Context c) {
+        int[][] now = panels;
+        if (now != null) return now;
+        android.content.SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        return panels = DuoPanels.of(p.getBoolean("boot-fill", false), p.getInt("boot-scale", 3));
+    }
+
     private DuoDisplay() {}
 
     /** Whether the screen in use is the unfolded one (DuoTurns.unfoldedScreen). */
@@ -36,7 +66,7 @@ final class DuoDisplay {
 
     /** The panel iOS shows now: the inner one on the unfolded screen, the outer one on the folded. */
     static int[] shown(Context c) {
-        return onUnfoldedScreen(c) ? INNER : OUTER;
+        return panels(c)[onUnfoldedScreen(c) ? 1 : 0];
     }
 
     /**

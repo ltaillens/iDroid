@@ -133,6 +133,11 @@ enum Op : uint32_t {
   // submitted it. Echo its id only after teardown has finished. A surface
   // poll on another connection is insufficient while that call can still run.
   kSurfaceClientGone = 19,
+
+  // The pictures presented from now on are of a panel in[0] by in[1] pixels: a phone of two
+  // panels moved to its other one. The host's window is made anew at that size.
+  // kIOReturnUnsupported where nothing takes the host's pictures. Of no client.
+  kDisplayPanel = 20,
 };
 inline constexpr unsigned kSurfacePolling = 1u;
 inline constexpr unsigned kTimeline = 1u, kTransit = 2u;

@@ -107,6 +107,9 @@ void event_signal(uint64_t name, uint64_t value);
 // swap's id, which shown() names it by once it is on the screen. `not_before_ns`
 // (CLOCK_MONOTONIC), where nonzero, is the time the screen is not to show the picture before
 // (kernel/frame_pace.h).
+// The pictures presented from now on are of a panel `width` by `height` (kernel/gpu_link.h's
+// kDisplayPanel), on the thread that shows swaps. False where the host shows nothing.
+bool display_panel(uint32_t width, uint32_t height);
 bool present_surface(uint32_t surface, bool* copied = nullptr, uint64_t since_ns = 0, uint64_t period_ns = 0,
                      uint32_t swap = 0, uint64_t not_before_ns = 0);
 // A swap the screen has shown (kernel/gpu_link.h's kShown): the id its present gave, when its
